@@ -1,0 +1,6 @@
+aiogram>=3.15
+aiogram-stars[postgres]
+sqlalchemy[asyncio]>=2.0
+asyncpg>=0.29
+python-dotenv
+qrcode[pil]
