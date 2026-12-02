@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta
+import secrets
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message
 from aiogram_stars import StarsPayments, MemoryStorage, Checkout, Payment
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import User, Subscription, PaymentRecord, Device
+from models import User, Subscription, PaymentRecord
 from services import xui
 
 router = Router()
@@ -17,14 +18,18 @@ TARIFFS = {
     "daily":    {"stars": 5,   "days": 1,   "devices": 2,  "title": "Посуточно"},
 }
 
-stars = StarsPayments(MemoryStorage())
+# Генерируем секрет автоматически
+stars = StarsPayments(
+    MemoryStorage(),
+    secret=secrets.token_urlsafe(32),
+    on_paid=None  # временно None, передадим ниже
+)
 
 async def check(checkout: Checkout) -> None:
-    # Можно проверить лимиты, но для Stars достаточно пропустить
     pass
 
 async def on_paid(payment: Payment, message: Message, session: AsyncSession):
-    tariff_key = payment.order_id  # order_id = tariff key
+    tariff_key = payment.order_id
     t = TARIFFS.get(tariff_key)
     if not t:
         return
@@ -33,7 +38,6 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
     if not user:
         return
 
-    # Защита от двойного зачисления: charge_id уникален
     existing = await session.scalar(select(PaymentRecord).where(PaymentRecord.charge_id == payment.charge_id))
     if existing:
         return
@@ -61,12 +65,12 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
     await session.commit()
     await message.answer(
         f"✅ Оплата получена! Тариф <b>{t['title']}</b> активирован на {t['days']} дн.\n"
-        f"Ссылка для подключения — в разделе «🔌 Подключить VPN».",
-        parse_mode="HTML",
+        f"Ссылка для подключения — в разделе «🔌 Подключить VPN».", parse_mode="HTML",
     )
 
-stars.on_check(check)
-stars.on_paid(on_paid)
+# Передаём функцию on_paid в StarsPayments
+stars.on_paid = on_paid
+stars.on_check = check
 
 @router.callback_query(F.data.startswith("pay:"))
 async def process_payment(callback: CallbackQuery, bot):
