@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 import secrets
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message
-from aiogram_stars import StarsPayments, MemoryStorage, Checkout, Payment
+from aiogram_stars import StarsPayments, MemoryStorage, Payment
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,9 +17,6 @@ TARIFFS = {
     "premier":  {"stars": 450, "days": 180, "devices": 7,  "title": "Премьер"},
     "daily":    {"stars": 5,   "days": 1,   "devices": 2,  "title": "Посуточно"},
 }
-
-async def check(checkout: Checkout) -> None:
-    pass
 
 async def on_paid(payment: Payment, message: Message, session: AsyncSession):
     tariff_key = payment.order_id
@@ -61,11 +58,11 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
         f"Ссылка для подключения — в разделе «🔌 Подключить VPN».", parse_mode="HTML",
     )
 
+# Передаем только обязательные параметры
 stars = StarsPayments(
     storage=MemoryStorage(),
     secret=secrets.token_urlsafe(32),
-    on_paid=on_paid,
-    on_check=check
+    on_paid=on_paid
 )
 
 @router.callback_query(F.data.startswith("pay:"))
