@@ -18,7 +18,6 @@ TARIFFS = {
     "daily":    {"stars": 5,   "days": 1,   "devices": 2,  "title": "Посуточно"},
 }
 
-# 1. Сначала объявляем функции
 async def check(checkout: Checkout) -> None:
     pass
 
@@ -32,7 +31,6 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
     if not user:
         return
 
-    # Проверка, чтобы не начислить дважды
     existing = await session.scalar(select(PaymentRecord).where(PaymentRecord.charge_id == payment.charge_id))
     if existing:
         return
@@ -63,7 +61,6 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
         f"Ссылка для подключения — в разделе «🔌 Подключить VPN».", parse_mode="HTML",
     )
 
-# 2. Теперь инициализируем StarsPayments, передавая готовые функции
 stars = StarsPayments(
     storage=MemoryStorage(),
     secret=secrets.token_urlsafe(32),
