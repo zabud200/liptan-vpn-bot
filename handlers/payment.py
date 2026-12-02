@@ -18,13 +18,7 @@ TARIFFS = {
     "daily":    {"stars": 5,   "days": 1,   "devices": 2,  "title": "Посуточно"},
 }
 
-# Генерируем секрет автоматически
-stars = StarsPayments(
-    MemoryStorage(),
-    secret=secrets.token_urlsafe(32),
-    on_paid=None  # временно None, передадим ниже
-)
-
+# 1. Сначала объявляем функции
 async def check(checkout: Checkout) -> None:
     pass
 
@@ -38,6 +32,7 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
     if not user:
         return
 
+    # Проверка, чтобы не начислить дважды
     existing = await session.scalar(select(PaymentRecord).where(PaymentRecord.charge_id == payment.charge_id))
     if existing:
         return
@@ -68,9 +63,13 @@ async def on_paid(payment: Payment, message: Message, session: AsyncSession):
         f"Ссылка для подключения — в разделе «🔌 Подключить VPN».", parse_mode="HTML",
     )
 
-# Передаём функцию on_paid в StarsPayments
-stars.on_paid = on_paid
-stars.on_check = check
+# 2. Теперь инициализируем StarsPayments, передавая готовые функции
+stars = StarsPayments(
+    storage=MemoryStorage(),
+    secret=secrets.token_urlsafe(32),
+    on_paid=on_paid,
+    on_check=check
+)
 
 @router.callback_query(F.data.startswith("pay:"))
 async def process_payment(callback: CallbackQuery, bot):
